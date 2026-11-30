@@ -4,7 +4,13 @@ on:
     - cron: "17 */6 * * *"
   push:
     branches: [main]
-    paths: [.github/workflows/evergreen.yml, summarize.mjs]
+    paths:
+      - .github/workflows/evergreen.yml
+      - .node-version
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - src/**
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,9 +34,9 @@ jobs:
         run: |
           repos=$(gh api --paginate /installation/repositories \
               --jq '.repositories[] | select((.archived or .fork) | not) | .name' |
-            while read -r r; do
-              gh api "repos/$OWNER/$r/contents/pnpm-lock.yaml" --silent 2>/dev/null && echo "$r"
-            done | jq --raw-input --slurp --compact-output 'split("\n") | map(select(. != ""))')
+            xargs --delimiter='\n' --no-run-if-empty --max-args=1 --max-procs=8 sh -c \
+              'gh api "repos/$OWNER/$1/contents/pnpm-lock.yaml" --silent 2>/dev/null && echo "$1"' _ |
+            jq --raw-input --slurp --compact-output 'split("\n") | map(select(. != "")) | sort')
           echo "Found: $repos"
           echo "repos=$repos" >> "$GITHUB_OUTPUT"
 
@@ -55,7 +61,10 @@ jobs:
           owner: ${{ github.repository_owner }}
           repositories: ${{ matrix.repo }}
 
+      # A sibling of repo, so pnpm never treats Evergreen's workspace as the target's.
       - uses: actions/checkout@v7
+        with:
+          path: evergreen
 
       - uses: actions/checkout@v7
         with:
@@ -81,22 +90,23 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version-file: evergreen/.node-version
 
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: repo/package.json
+
+      - name: Install Evergreen
+        working-directory: evergreen
+        run: pnpm install --frozen-lockfile --prod
 
       - name: Fix vulnerabilities
         id: fix
         env:
           PNPM_CONFIG_IGNORE_SCRIPTS: "true"
         run: |
-          pnpm audit --json > "$RUNNER_TEMP/before.json" || true
-          node ../summarize.mjs snapshot
-          pnpm audit --fix=update || true
-          pnpm audit --json > "$RUNNER_TEMP/after.json" || true
-          node ../summarize.mjs
+          node ../evergreen/src/fix.ts
+          node ../evergreen/src/summarize.ts
 
       - uses: peter-evans/create-pull-request@v8
         with:

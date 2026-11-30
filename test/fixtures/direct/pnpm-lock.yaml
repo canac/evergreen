@@ -1,0 +1,52 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      ip:
+        specifier: ^2.0.1
+        version: 2.0.1
+      lodash:
+        specifier: ^4.17.15
+        version: 4.17.15
+      minimist:
+        specifier: ^1.2.5
+        version: 1.2.5
+      minimist-old:
+        specifier: npm:minimist@^0.2.4
+        version: minimist@0.2.4
+
+packages:
+
+  ip@2.0.1:
+    resolution: {integrity: sha512-lJUL9imLTNi1ZfXT+DU6rBBdbiKGBuay9B6xGSPVjUeQwaH1RIGqef8RZkUtHioLmSNpPR5M4HVKJGm1j8FWVQ==}
+
+  lodash@4.17.15:
+    resolution: {integrity: sha512-8xOcRHvCjnocdS5cpwXQXVzmmh5e5+saE2QGoeQmbKmRS6J3VQppPOIt0MnmE+4xlZoumy0GPG0D0MVIQbNA1A==}
+
+  minimist@0.2.4:
+    resolution: {integrity: sha512-Pkrrm8NjyQ8yVt8Am9M+yUt74zE3iokhzbG1bFVNjLB92vwM71hf40RkEsryg98BujhVOncKm/C1xROxZ030LQ==}
+
+  minimist@1.2.5:
+    resolution: {integrity: sha512-FM9nNUYrRBAELZQT3xeZQ7fmMOBg6nWNmJKTcgsJeaLstP/UODVpGsr5OhXhhXg6f+qtJ8uiZ+PUxkDWcgIXLw==}
+
+snapshots:
+
+  ip@2.0.1: {}
+
+  lodash@4.17.15: {}
+
+  minimist@0.2.4: {}
+
+  minimist@1.2.5: {}
+
+time:
+  ip@2.0.1: '2024-02-19T05:13:16.771Z'
+  lodash@4.17.15: '2019-07-19T02:28:46.584Z'
+  minimist@0.2.4: '2023-02-25T06:18:06.349Z'
+  minimist@1.2.5: '2020-03-12T22:16:19.463Z'

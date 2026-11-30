@@ -1,0 +1,10 @@
+{
+  "name": "direct",
+  "private": true,
+  "dependencies": {
+    "ip": "^2.0.1",
+    "lodash": "^4.17.15",
+    "minimist": "^1.2.5",
+    "minimist-old": "npm:minimist@^0.2.4"
+  }
+}

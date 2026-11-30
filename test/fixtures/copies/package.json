@@ -1,0 +1,8 @@
+{
+  "name": "copies",
+  "private": true,
+  "dependencies": {
+    "copy-concurrently": "^1.0.5",
+    "tar": "^6.0.0"
+  }
+}

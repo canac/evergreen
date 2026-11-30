@@ -1,0 +1,7 @@
+{
+  "name": "parent",
+  "private": true,
+  "dependencies": {
+    "copy-concurrently": "^1.0.5"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "peer",
+  "private": true,
+  "devDependencies": {
+    "css-loader": "^3.4.2"
+  }
+}
