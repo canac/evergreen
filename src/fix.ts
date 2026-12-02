@@ -144,10 +144,20 @@ writeFileSync(
   JSON.stringify([...installedBefore].map(([name, versions]) => [name, [...versions]])),
 );
 
+const startFiles = snapshot();
 const startLockfile = readLockfile();
 pnpmExcludingBlocked(["audit", "--fix=update"]);
 // audit --fix installs, but the rest only needs the lockfile, and `pnpm why` would read a stale node_modules.
 rmSync("node_modules", { recursive: true, force: true });
+
+const advisoryIds = (audited: Report) =>
+  new Set(Object.values(audited.advisories).map((advisory) => advisory.id));
+let report = readLockfile() === startLockfile ? before : audit();
+// audit --fix rewrites the ranges of direct dependencies it touches even when it fixes nothing.
+if (advisoryIds(before).isSubsetOf(advisoryIds(report))) {
+  restore(startFiles);
+  report = before;
+}
 
 const manifest = z
   .record(z.string(), z.unknown())
@@ -161,7 +171,6 @@ const direct = new Set(
 const major = (version: string) => version.split(".")[0];
 
 const updatedParents = new Map<string, string[]>();
-let report = readLockfile() === startLockfile ? before : audit();
 let advisories: Advisory[] = Object.values(report.advisories);
 const fixable = [
   ...new Set(
