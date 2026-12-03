@@ -4,7 +4,6 @@
   "description": "Fixes vulnerable pnpm dependencies",
   "type": "module",
   "scripts": {
-    "prepare": "lefthook install",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",
     "lint": "oxlint",
