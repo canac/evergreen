@@ -4,6 +4,7 @@
   "description": "Fixes vulnerable pnpm dependencies",
   "type": "module",
   "scripts": {
+    "prepare": "lefthook install",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",
     "lint": "oxlint",
@@ -16,6 +17,7 @@
   "devDependencies": {
     "@canac/oxc-config": "^0.2.0",
     "@types/node": "^26.6.11",
+    "lefthook": "^2.2.4",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2009",
