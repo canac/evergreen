@@ -34,7 +34,7 @@ const runEvergreen = (fixture: string, workspace?: string) => {
     const result = spawnSync(command, args, {
       cwd: dir,
       env,
-      encoding: "utf8",
+      encoding: "utf-8",
       maxBuffer: 1 << 28,
     });
     if (result.status !== 0) {
@@ -46,15 +46,15 @@ const runEvergreen = (fixture: string, workspace?: string) => {
   run("node", [join(root, "src", "fix.ts")]);
   run("node", [join(root, "src", "summarize.ts")]);
 
-  const output = readFileSync(env.GITHUB_OUTPUT, "utf8");
+  const output = readFileSync(env.GITHUB_OUTPUT, "utf-8");
   return {
     run,
     installed: (name: string) =>
       whySchema.parse(JSON.parse(run("pnpm", ["why", name, "--json"]))).map((pkg) => pkg.version),
     config: (key: string): unknown => JSON.parse(run("pnpm", ["config", "get", key, "--json"])),
-    title: capture(/^title=(.*)$/m, output),
-    message: capture(/^commit-message<<MSG\n([\s\S]*?)\nMSG$/m, output),
-    body: readFileSync(join(temp, "body.md"), "utf8"),
+    title: capture(/^title=(?<title>.*)$/m, output),
+    message: capture(/^commit-message<<MSG\n(?<message>[\s\S]*?)\nMSG$/m, output),
+    body: readFileSync(join(temp, "body.md"), "utf-8"),
   };
 };
 
@@ -70,7 +70,7 @@ await describe("direct dependencies", async () => {
 
   await test("one upgrade fixes several advisories", () => {
     assert.match(result.message, /^Bump lodash from 4\.17\.15 to \S+$/m);
-    const count = capture(/lodash \(\w+, (\d+) advisories\)/, result.body);
+    const count = capture(/lodash \(\w+, (?<count>\d+) advisories\)/, result.body);
     assert.ok(Number(count) > 1);
     assert.doesNotMatch(remainingSection(result.body), /lodash/);
   });
@@ -140,7 +140,7 @@ await describe("a parent shared with another copy", async () => {
 await test("a peer the user doesn't list never moves to a new major", () => {
   const result = runEvergreen("peer");
   assert.ok(result.installed("webpack").every((version) => version.startsWith("4.")));
-  assert.doesNotMatch(result.message, /by updating (.*, )?webpack(,|$)/m);
+  assert.doesNotMatch(result.message, /by updating (?:.*, )?webpack(?:,|$)/m);
 });
 
 const advisory = (id: number, name: string, version: string, severity = "high") => ({
@@ -180,17 +180,16 @@ await test("the bump only lists added versions in the same major", () => {
   assert.match(message, /^Bump semver from 6\.3\.0 to 6\.3\.2$/m);
 });
 
+const title = (names: string[]) =>
+  summarize({
+    before: Object.fromEntries(names.map((name, index) => [index, advisory(index, name, "1.0.0")])),
+    after: {},
+    installedBefore: versions(Object.fromEntries(names.map((name) => [name, ["1.0.0"]]))),
+    installedAfter: versions(Object.fromEntries(names.map((name) => [name, ["2.0.0"]]))),
+    updatedParents: {},
+  }).title;
+
 await test("the title depends on how many packages were upgraded", () => {
-  const title = (names: string[]) =>
-    summarize({
-      before: Object.fromEntries(
-        names.map((name, index) => [index, advisory(index, name, "1.0.0")]),
-      ),
-      after: {},
-      installedBefore: versions(Object.fromEntries(names.map((name) => [name, ["1.0.0"]]))),
-      installedAfter: versions(Object.fromEntries(names.map((name) => [name, ["2.0.0"]]))),
-      updatedParents: {},
-    }).title;
   assert.equal(title([]), "Set up Evergreen");
   assert.equal(title(["a"]), "Upgrade vulnerable a dependency");
   assert.equal(title(["a", "b", "c"]), "Upgrade 3 vulnerable dependencies");

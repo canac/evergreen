@@ -11,7 +11,7 @@ const files = ["package.json", lockfile, workspace];
 
 const pnpm = (args: string[]) => {
   const { status, stdout, stderr } = spawnSync("pnpm", args, {
-    encoding: "utf8",
+    encoding: "utf-8",
     maxBuffer: 1 << 28,
   });
   return { status, stdout, output: stdout + stderr };
@@ -49,12 +49,12 @@ const audit = () => {
 };
 type Report = ReturnType<typeof audit>;
 
-const readLockfile = () => (existsSync(lockfile) ? readFileSync(lockfile, "utf8") : null);
+const readLockfile = () => (existsSync(lockfile) ? readFileSync(lockfile, "utf-8") : null);
 const why = (...names: string[]) =>
   whySchema.parse(JSON.parse(pnpm(["why", ...names, "--json"]).stdout));
 const installedCache = new Map<string, Map<string, Set<string>>>();
 const installed = (names: string[]) => {
-  const key = `${names.join()}\n${readLockfile()}`;
+  const key = `${names.join(",")}\n${readLockfile()}`;
   let versions = installedCache.get(key);
   if (!versions) {
     versions = new Map(names.map((name) => [name, new Set()]));
@@ -81,10 +81,10 @@ const pnpmExcludingBlocked = (args: string[]) => {
     if (!ageErrors.some((code) => result.output.includes(code))) {
       return result.status;
     }
-    const blocked = [...result.output.matchAll(/^\s*(\S+@\S+) was published at /gm)]
-      .map((match) => match[1] ?? "")
+    const blocked = [...result.output.matchAll(/^\s*(?<spec>\S+@\S+) was published at /gm)]
+      .map((match) => match.groups?.spec ?? "")
       .filter((spec) => !excluded.has(spec));
-    if (!blocked.length) {
+    if (blocked.length === 0) {
       return result.status;
     }
     for (const spec of blocked) {
@@ -96,7 +96,7 @@ const pnpmExcludingBlocked = (args: string[]) => {
   }
 };
 
-const snapshot = () => files.map((file) => (existsSync(file) ? readFileSync(file, "utf8") : null));
+const snapshot = () => files.map((file) => (existsSync(file) ? readFileSync(file, "utf-8") : null));
 const restore = (saved: (string | null)[]) => {
   files.forEach((file, index) => {
     const content = saved[index];
@@ -113,14 +113,14 @@ const vulnerablePaths = (name: string, versions: Set<string>) => {
   const onPath = new Map<string, Set<string>>();
   const levels: string[][] = [];
   let nodes = why(name).filter((pkg) => versions.has(pkg.version));
-  while (nodes.length) {
+  while (nodes.length > 0) {
     const parents = nodes
       .flatMap((node) => node.dependents ?? [])
       .filter((dependent) => !dependent.depField);
     const level = [...new Set(parents.map((parent) => parent.name))].filter(
       (parent) => !onPath.has(parent),
     );
-    if (level.length) {
+    if (level.length > 0) {
       levels.push(level);
     }
     for (const parent of parents) {
@@ -135,9 +135,8 @@ const before = audit();
 const beforeNames = [
   ...new Set(Object.values(before.advisories).map((advisory) => advisory.module_name)),
 ];
-const installedBefore = beforeNames.length
-  ? installed(beforeNames)
-  : new Map<string, Set<string>>();
+const installedBefore =
+  beforeNames.length > 0 ? installed(beforeNames) : new Map<string, Set<string>>();
 writeFileSync(`${tmp}/before.json`, JSON.stringify(before));
 writeFileSync(
   `${tmp}/installed-before.json`,
@@ -161,7 +160,7 @@ if (advisoryIds(before).isSubsetOf(advisoryIds(report))) {
 
 const manifest = z
   .record(z.string(), z.unknown())
-  .parse(JSON.parse(readFileSync("package.json", "utf8")));
+  .parse(JSON.parse(readFileSync("package.json", "utf-8")));
 const fields = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
 const direct = new Set(
   fields.flatMap((field) =>
@@ -182,7 +181,7 @@ const fixable = [
 
 for (const name of fixable) {
   const own = () => advisories.filter((advisory) => advisory.module_name === name);
-  if (!own().length) {
+  if (own().length === 0) {
     continue;
   }
   const paths = () =>
@@ -211,7 +210,7 @@ for (const name of fixable) {
       status = pnpmExcludingBlocked(["install", "--lockfile-only"]);
     }
     const result = readLockfile();
-    const key = `${names.join()}\n${result}`;
+    const key = `${names.join(",")}\n${result}`;
     let next: Report | null = null;
     // An unchanged lockfile, or one this update was already rejected with, can't fix anything.
     if (status === 0 && result !== saved[1] && !rejected.has(key)) {
@@ -257,7 +256,7 @@ for (const name of fixable) {
     return false;
   };
 
-  for (let distance = 0; distance < levels.length && own().length; distance++) {
+  for (let distance = 0; distance < levels.length && own().length > 0; distance++) {
     const level = levels[distance] ?? [];
     const sets = distance ? [level, levels.slice(0, distance + 1).flat()] : [level];
     // An age-limited update quietly picks old versions, so fall back to the newest ones with exclusions.

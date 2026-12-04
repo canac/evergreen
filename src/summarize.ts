@@ -36,7 +36,7 @@ const bySeverity = (first: Advisory, second: Advisory) =>
   order.indexOf(first.severity) - order.indexOf(second.severity);
 const list = (advisories: Advisory[], detail: (advisory: Advisory) => string = () => "") => {
   const packages = Map.groupBy(advisories.toSorted(bySeverity), (advisory) => advisory.module_name);
-  if (!packages.size) {
+  if (packages.size === 0) {
     return "None";
   }
   return [...packages]
@@ -80,7 +80,7 @@ export const summarize = ({
   const bumps = [...vulnerable].flatMap(([name, versions]) => {
     const now = installedAfter.get(name) ?? new Set();
     const removed = [...versions.difference(now)];
-    if (!removed.length) {
+    if (removed.length === 0) {
       return [];
     }
     // Empty when the fix deduped onto a version that was already installed.
@@ -89,67 +89,68 @@ export const summarize = ({
       candidates.filter((version) => removed.some((old) => major(old) === major(version)));
     // Other added majors come from unrelated dependents, so only show them when nothing matches.
     let to = sameMajor(added);
-    if (!to.length) {
+    if (to.length === 0) {
       to = added;
     }
-    if (!to.length) {
+    if (to.length === 0) {
       to = sameMajor([...now]);
     }
     const parents = Object.hasOwn(updatedParents, name) ? updatedParents[name] : undefined;
     const via = parents ? ` by updating ${parents.join(", ")}` : "";
-    const line = to.length
-      ? `Bump ${name} from ${removed.join(", ")} to ${to.join(", ")}${via}`
-      : `Remove ${name} ${removed.join(", ")}${via}`;
+    const line =
+      to.length > 0
+        ? `Bump ${name} from ${removed.join(", ")} to ${to.join(", ")}${via}`
+        : `Remove ${name} ${removed.join(", ")}${via}`;
     return [{ name, line }];
   });
 
   const [firstBump] = bumps;
-  const title = !firstBump
-    ? "Set up Evergreen"
-    : bumps.length === 1
+  const title = firstBump
+    ? bumps.length === 1
       ? `Upgrade vulnerable ${firstBump.name} dependency`
-      : `Upgrade ${bumps.length} vulnerable dependencies`;
+      : `Upgrade ${bumps.length} vulnerable dependencies`
+    : "Set up Evergreen";
   const message = `${title}\n\n${bumps.map((bump) => bump.line).join("\n")}`.trimEnd();
 
   const remaining = Object.values(after);
-  const remainingSection = remaining.length
-    ? `\n## Remaining\n\n${list(remaining, whyRemaining)}\n`
-    : "";
+  const remainingSection =
+    remaining.length > 0 ? `\n## Remaining\n\n${list(remaining, whyRemaining)}\n` : "";
   return { title, message, body: `## Resolved\n\n${list(resolved)}\n${remainingSection}` };
 };
+
+const fromJson = (json: string): Installed =>
+  new Map(
+    z
+      .array(z.tuple([z.string(), z.array(z.string())]))
+      .parse(JSON.parse(json))
+      .map(([name, versions]) => [name, new Set(versions)]),
+  );
 
 if (import.meta.main) {
   const tmp = process.env.RUNNER_TEMP;
   const readAdvisories = (label: string) =>
-    parseAudit(readFileSync(`${tmp}/${label}.json`, "utf8"), label);
+    parseAudit(readFileSync(`${tmp}/${label}.json`, "utf-8"), label);
   const installedVersions = (names: string[]) => {
-    if (!names.length) {
+    if (names.length === 0) {
       return group([]);
     }
     const output = execFileSync("pnpm", ["why", ...names, "--json"], {
-      encoding: "utf8",
+      encoding: "utf-8",
       maxBuffer: 1 << 28,
     });
     return group(whySchema.parse(JSON.parse(output)).map((pkg) => [pkg.name, pkg.version]));
   };
-  const fromJson = (json: string): Installed =>
-    new Map(
-      z
-        .array(z.tuple([z.string(), z.array(z.string())]))
-        .parse(JSON.parse(json))
-        .map(([name, versions]) => [name, new Set(versions)]),
-    );
 
   const before = readAdvisories("before");
   const names = [...new Set(Object.values(before).map((advisory) => advisory.module_name))];
   const { title, message, body } = summarize({
     before,
     after: readAdvisories("after"),
-    installedBefore: fromJson(readFileSync(`${tmp}/installed-before.json`, "utf8")),
+    installedBefore: fromJson(readFileSync(`${tmp}/installed-before.json`, "utf-8")),
     installedAfter: installedVersions(names),
     updatedParents: z
       .record(z.string(), z.array(z.string()))
-      .parse(JSON.parse(readFileSync(`${tmp}/updated-parents.json`, "utf8"))),
+      .parse(JSON.parse(readFileSync(`${tmp}/updated-parents.json`, "utf-8"))),
   });
   writeFileSync(`${tmp}/body.md`, body);
   appendFileSync(
