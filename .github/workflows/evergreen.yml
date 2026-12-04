@@ -108,6 +108,16 @@ jobs:
           node ../evergreen/src/fix.ts
           node ../evergreen/src/summarize.ts
 
+      # Upgrades like wrangler's change generated types that type checks compare against.
+      - name: Regenerate types
+        env:
+          PNPM_CONFIG_IGNORE_SCRIPTS: "true"
+        run: |
+          git diff --quiet pnpm-lock.yaml && exit 0
+          jq --exit-status '.scripts.types' package.json > /dev/null || exit 0
+          pnpm install --frozen-lockfile
+          pnpm types
+
       - uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ steps.app.outputs.token }}
