@@ -180,6 +180,17 @@ await test("the bump only lists added versions in the same major", () => {
   assert.match(message, /^Bump semver from 6\.3\.0 to 6\.3\.2$/m);
 });
 
+await test("the bump lists versions in numeric order", () => {
+  const { message } = summarize({
+    before: { 1: advisory(1, "semver", "7.5.1"), 2: advisory(2, "semver", "6.3.0") },
+    after: {},
+    installedBefore: versions({ semver: ["7.5.1", "6.3.0"] }),
+    installedAfter: versions({ semver: ["7.10.0", "6.3.2"] }),
+    updatedParents: {},
+  });
+  assert.match(message, /^Bump semver from 6\.3\.0, 7\.5\.1 to 6\.3\.2, 7\.10\.0$/m);
+});
+
 const title = (names: string[]) =>
   summarize({
     before: Object.fromEntries(names.map((name, index) => [index, advisory(index, name, "1.0.0")])),

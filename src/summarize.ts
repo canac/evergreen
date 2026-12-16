@@ -31,6 +31,7 @@ const group = (pairs: [string, string][]) => {
 };
 
 const major = (version: string) => version.split(".")[0];
+const byVersion = new Intl.Collator("en", { numeric: true }).compare;
 const order = ["critical", "high", "moderate", "low", "info"];
 const bySeverity = (first: Advisory, second: Advisory) =>
   order.indexOf(first.severity) - order.indexOf(second.severity);
@@ -79,12 +80,12 @@ export const summarize = ({
 
   const bumps = [...vulnerable].flatMap(([name, versions]) => {
     const now = installedAfter.get(name) ?? new Set();
-    const removed = [...versions.difference(now)];
+    const removed = [...versions.difference(now)].toSorted(byVersion);
     if (removed.length === 0) {
       return [];
     }
     // Empty when the fix deduped onto a version that was already installed.
-    const added = [...now.difference(installedBefore.get(name) ?? new Set())];
+    const added = [...now.difference(installedBefore.get(name) ?? new Set())].toSorted(byVersion);
     const sameMajor = (candidates: string[]) =>
       candidates.filter((version) => removed.some((old) => major(old) === major(version)));
     // Other added majors come from unrelated dependents, so only show them when nothing matches.
@@ -93,7 +94,7 @@ export const summarize = ({
       to = added;
     }
     if (to.length === 0) {
-      to = sameMajor([...now]);
+      to = sameMajor([...now].toSorted(byVersion));
     }
     const parents = Object.hasOwn(updatedParents, name) ? updatedParents[name] : undefined;
     const via = parents ? ` by updating ${parents.join(", ")}` : "";
