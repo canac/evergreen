@@ -73,6 +73,8 @@ const runEvergreen = (fixture: string, workspace?: string) => {
 
 type Result = ReturnType<typeof runEvergreen>;
 
+const minutesSince = (date: string) => Math.ceil((Date.now() - Date.parse(date)) / 60_000);
+
 const remainingSection = (body: string) => body.split("## Remaining")[1] ?? "";
 
 await describe("direct dependencies", async () => {
@@ -107,9 +109,8 @@ await describe("direct dependencies", async () => {
 await describe("a parent pinning the vulnerable version", async () => {
   let result: Result;
   before(() => {
-    // Keeps the cutoff at 2020-01-01, before every fix was published, however much time has passed.
-    const minutes = Math.ceil((Date.now() - Date.parse("2020-01-01")) / 60_000);
-    result = runEvergreen("parent", `minimumReleaseAge: ${minutes}\n`);
+    // Keeps the cutoff before every fix was published, however much time has passed.
+    result = runEvergreen("parent", `minimumReleaseAge: ${minutesSince("2020-01-01")}\n`);
   });
 
   await test("updating the parent fixes the child", () => {
@@ -138,9 +139,9 @@ await describe("a parent shared with another copy", async () => {
     result = runEvergreen("copies");
   });
 
-  await test("a parent update that would move another copy is rejected", () => {
-    assert.doesNotMatch(result.message, /minimist/);
-    assert.match(remainingSection(result.body), /minimist/);
+  await test("audit --fix updates only the vulnerable copy of the parent", () => {
+    assert.match(result.message, /^Bump minimist from 0\.0\.8 to \S+$/m);
+    assert.doesNotMatch(remainingSection(result.body), /minimist/);
     assert.ok(result.installed("mkdirp").includes("1.0.3"));
   });
 
@@ -148,6 +149,14 @@ await describe("a parent shared with another copy", async () => {
     assert.equal(result.config("minimumReleaseAge"), 1440);
     assert.equal(result.config("minimumReleaseAgeExcludePrune"), true);
   });
+});
+
+await test("a parent update that would move another copy is rejected", () => {
+  // The cutoff postdates the lockfile but not the minimist fixes, so audit --fix can't fix it on its own.
+  const result = runEvergreen("copies", `minimumReleaseAge: ${minutesSince("2020-02-01")}\n`);
+  assert.doesNotMatch(result.message, /minimist/);
+  assert.match(remainingSection(result.body), /minimist/);
+  assert.ok(result.installed("mkdirp").includes("1.0.3"));
 });
 
 await test("a peer the user doesn't list never moves to a new major", () => {
