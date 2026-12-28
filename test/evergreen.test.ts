@@ -21,6 +21,17 @@ const runEvergreen = (fixture: string, workspace?: string) => {
   const dir = mkdtempSync(join(scratch, `${fixture}-`));
   const temp = mkdtempSync(join(scratch, "runner-"));
   cpSync(join(import.meta.dirname, "fixtures", fixture), dir, { recursive: true });
+  // Newer pnpm audits fix more on their own, so fixtures run the pinned pnpm, not the one on PATH.
+  const manifest = join(dir, "package.json");
+  writeFileSync(
+    manifest,
+    JSON.stringify({
+      ...z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(manifest, "utf-8"))),
+      devEngines: z
+        .object({ devEngines: z.unknown() })
+        .parse(JSON.parse(readFileSync(join(root, "package.json"), "utf-8"))).devEngines,
+    }),
+  );
   if (workspace) {
     writeFileSync(join(dir, "pnpm-workspace.yaml"), workspace);
   }
@@ -29,6 +40,8 @@ const runEvergreen = (fixture: string, workspace?: string) => {
     RUNNER_TEMP: temp,
     GITHUB_OUTPUT: join(temp, "output"),
     PNPM_CONFIG_IGNORE_SCRIPTS: "true",
+    // node --test sets this in a terminal but not in a pipe, so set it always to keep runs alike.
+    FORCE_COLOR: "1",
   };
   const run = (command: string, args: string[]) => {
     const result = spawnSync(command, args, {

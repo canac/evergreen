@@ -11,6 +11,8 @@ const files = ["package.json", lockfile, workspace];
 
 const pnpm = (args: string[]) => {
   const { status, stdout, stderr } = spawnSync("pnpm", args, {
+    // Color codes would break parsing pnpm's output.
+    env: { ...process.env, FORCE_COLOR: "0" },
     encoding: "utf-8",
     maxBuffer: 1 << 28,
   });
