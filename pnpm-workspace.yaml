@@ -1,5 +1,10 @@
+packages:
+  - .
+  - worker
 allowBuilds:
+  esbuild: true
   lefthook: true
+  workerd: true
 autoDedupe: true
 lockfile:
   includeResolutionSettings: true

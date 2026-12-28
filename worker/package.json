@@ -1,0 +1,17 @@
+{
+  "name": "evergreen-webhook",
+  "private": true,
+  "description": "Dispatches Evergreen for one repo when the GitHub App gets a webhook",
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "types": "wrangler types --include-env=false"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

@@ -7,7 +7,7 @@
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",
     "lint": "oxlint",
-    "types:check": "tsc --noEmit",
+    "types:check": "tsc --noEmit && tsc --noEmit --project worker",
     "test": "node --test"
   },
   "dependencies": {

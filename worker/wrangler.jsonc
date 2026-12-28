@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "evergreen-webhook",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "vars": {
+    "APP_CLIENT_ID": "Iv23liJnhb2u4zVmNeRg",
+    "OWNER": "canac",
+    "BOT_SLUG": "evergreen-canac",
+    // From `gh api '/users/evergreen-canac%5Bbot%5D' --jq .id`. An ID, unlike the login, survives renaming the App.
+    "BOT_USER_ID": 360395640,
+  },
+  // Secrets, set with `wrangler secret put`: GITHUB_APP_PRIVATE_KEY, GITHUB_WEBHOOK_SECRET
+}

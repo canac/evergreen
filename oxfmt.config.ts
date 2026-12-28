@@ -3,5 +3,5 @@ import { defineConfig } from "oxfmt";
 
 export default defineConfig({
   ...base,
-  ignorePatterns: ["test/fixtures"],
+  ignorePatterns: ["test/fixtures", "worker/worker-configuration.d.ts"],
 });

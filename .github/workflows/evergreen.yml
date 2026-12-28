@@ -12,6 +12,11 @@ on:
       - pnpm-workspace.yaml
       - src/**
   workflow_dispatch:
+    inputs:
+      repo:
+        description: Only fix this repo
+        type: string
+        required: false
 permissions:
   contents: read
 jobs:
@@ -31,9 +36,19 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           OWNER: ${{ github.repository_owner }}
+          REPO: ${{ inputs.repo }}
         run: |
-          repos=$(gh api --paginate /installation/repositories \
-              --jq '.repositories[] | select((.archived or .fork) | not) | .name' |
+          if [ -n "$REPO" ]; then
+            if ! [[ "$REPO" =~ ^[A-Za-z0-9._-]+$ ]] || [ "$REPO" = . ] || [ "$REPO" = .. ]; then
+              echo "::error::Invalid repo input: $REPO"
+              exit 1
+            fi
+            names=$(gh api "repos/$OWNER/$REPO" --jq 'select((.archived or .fork) | not) | .name')
+          else
+            names=$(gh api --paginate /installation/repositories \
+              --jq '.repositories[] | select((.archived or .fork) | not) | .name')
+          fi
+          repos=$(printf '%s' "$names" |
             xargs --delimiter='\n' --no-run-if-empty --max-args=1 --max-procs=8 sh -c \
               'gh api "repos/$OWNER/$1/contents/pnpm-lock.yaml" --silent 2>/dev/null && echo "$1"' _ |
             jq --raw-input --slurp --compact-output 'split("\n") | map(select(. != "")) | sort')
@@ -45,6 +60,10 @@ jobs:
     needs: find
     if: needs.find.outputs.repos != '[]'
     runs-on: ubuntu-latest
+    # Collapses bursts of webhook dispatches into one run per repo.
+    concurrency:
+      group: evergreen-${{ matrix.repo }}
+      cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:
