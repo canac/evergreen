@@ -6,7 +6,7 @@ export type Action =
   /** `repos: null` means a full run over every repo. */
   | { type: "dispatch"; repos: string[] | null; comment?: { repo: string; id: number } };
 
-type Config = Pick<Env, "OWNER" | "BOT_SLUG" | "BOT_USER_ID">;
+type Config = Pick<Env, "OWNER" | "BOT_USER_ID">;
 
 const owner = z.object({ login: z.string() });
 const repository = z.object({ name: z.string(), owner });
@@ -105,13 +105,12 @@ export const route = (event: string, payload: unknown, config: Config): Action =
       if (otherOwner(repo.owner.login)) {
         return ignore("other owner");
       }
-      const command = `@${config.BOT_SLUG} update`;
       if (
         action !== "created" ||
         !issue.pull_request ||
         issue.user.id !== config.BOT_USER_ID ||
         !trustedAssociations.has(comment.author_association) ||
-        !comment.body.split(/\r?\n/).some((line) => line.trim() === command)
+        comment.body.trim().toLowerCase() !== "evergreen update"
       ) {
         return ignore("not an update command on an Evergreen PR");
       }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { type Action, route } from "../src/route.ts";
 
-const config = { OWNER: "canac", BOT_SLUG: "evergreen-canac", BOT_USER_ID: 360395640 };
+const config = { OWNER: "canac", BOT_USER_ID: 360395640 };
 const repository = (owner = "canac") => ({
   name: "budgeteer",
   owner: { login: owner },
@@ -32,7 +32,7 @@ const comment = (overrides: Record<string, unknown> = {}) => ({
   issue: { pull_request: { url: "https://api.github.com/x" }, user: { id: 360395640 } },
   comment: {
     id: 7,
-    body: "Thanks!\n  @evergreen-canac update  \r\n",
+    body: "  Evergreen Update  \r\n",
     author_association: "OWNER",
   },
   ...overrides,
@@ -88,7 +88,7 @@ await describe("issue_comment", async () => {
   await test("dispatches and reacts to an update command", () => {
     for (const association of ["OWNER", "MEMBER", "COLLABORATOR"]) {
       const payload = comment({
-        comment: { id: 7, body: "@evergreen-canac update", author_association: association },
+        comment: { id: 7, body: "evergreen update", author_association: association },
       });
       assert.deepEqual(route("issue_comment", payload, config), {
         type: "dispatch",
@@ -99,12 +99,11 @@ await describe("issue_comment", async () => {
     assert.deepEqual(dispatches(route("issue_comment", comment(), config)), ["budgeteer"]);
   });
 
-  await test("ignores comments that aren't an exact command line", () => {
+  await test("ignores comments that aren't exactly the command", () => {
     for (const body of [
-      "@evergreen-canac update please",
-      "@Evergreen-Canac update",
-      "@evergreen-canac[bot] update",
-      "please @evergreen-canac update",
+      "evergreen update please",
+      "Thanks!\nevergreen update",
+      "please evergreen update",
     ]) {
       const payload = comment({ comment: { id: 7, body, author_association: "OWNER" } });
       assertIgnored(route("issue_comment", payload, config));
@@ -112,7 +111,7 @@ await describe("issue_comment", async () => {
   });
 
   await test("ignores untrusted authors, other PRs, issues, edits and other owners", () => {
-    const body = "@evergreen-canac update";
+    const body = "evergreen update";
     for (const association of ["CONTRIBUTOR", "NONE", "FIRST_TIME_CONTRIBUTOR"]) {
       const payload = comment({ comment: { id: 7, body, author_association: association } });
       assertIgnored(route("issue_comment", payload, config));

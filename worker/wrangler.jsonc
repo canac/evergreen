@@ -8,7 +8,6 @@
   "vars": {
     "APP_CLIENT_ID": "Iv23liJnhb2u4zVmNeRg",
     "OWNER": "canac",
-    "BOT_SLUG": "evergreen-canac",
     // From `gh api '/users/evergreen-canac%5Bbot%5D' --jq .id`. An ID, unlike the login, survives renaming the App.
     "BOT_USER_ID": 360395640,
   },
