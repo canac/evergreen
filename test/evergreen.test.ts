@@ -241,6 +241,17 @@ await test("the Remaining section is hidden when nothing remains", () => {
   assert.match(summary({ 1: advisory(1, "a", "1.0.0") }), /## Remaining/);
 });
 
+await test("the body ends with how to update the PR", () => {
+  const { body } = summarize({
+    before: {},
+    after: { 1: advisory(1, "a", "1.0.0") },
+    installedBefore: versions({}),
+    installedAfter: versions({}),
+    updatedParents: {},
+  });
+  assert.match(body, /\n\n## Instructions\n\nComment `evergreen update` to update this PR\.\n$/);
+});
+
 await test("a failed audit throws a clear error", () => {
   assert.throws(
     () => parseAudit(JSON.stringify({ error: { message: "registry down" } }), "after"),

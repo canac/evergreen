@@ -116,7 +116,12 @@ export const summarize = ({
   const remaining = Object.values(after);
   const remainingSection =
     remaining.length > 0 ? `\n## Remaining\n\n${list(remaining, whyRemaining)}\n` : "";
-  return { title, message, body: `## Resolved\n\n${list(resolved)}\n${remainingSection}` };
+  const instructions = "\n## Instructions\n\nComment `evergreen update` to update this PR.\n";
+  return {
+    title,
+    message,
+    body: `## Resolved\n\n${list(resolved)}\n${remainingSection}${instructions}`,
+  };
 };
 
 const fromJson = (json: string): Installed =>

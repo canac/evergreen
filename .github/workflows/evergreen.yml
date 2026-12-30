@@ -17,6 +17,10 @@ on:
         description: Only fix this repo
         type: string
         required: false
+      comment:
+        description: ID of the PR comment in this repo to react to when done
+        type: string
+        required: false
 permissions:
   contents: read
 jobs:
@@ -111,6 +115,16 @@ jobs:
         with:
           node-version-file: evergreen/.node-version
 
+      - name: Show the updating banner
+        id: banner
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository_owner }}/${{ matrix.repo }}
+          BRANCH: evergreen/security-fixes
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node ../evergreen/src/banner.ts
+
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: repo/package.json
@@ -145,3 +159,39 @@ jobs:
           commit-message: ${{ steps.fix.outputs.commit-message }}
           body-path: ${{ runner.temp }}/body.md
           reviewers: ${{ github.repository_owner }}
+
+      # A cancelled run leaves the banner for the run that replaced it.
+      - name: Hide the updating banner
+        if: ${{ !cancelled() && steps.banner.outputs.pr }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository_owner }}/${{ matrix.repo }}
+          PR: ${{ steps.banner.outputs.pr }}
+        run: node ../evergreen/src/banner.ts
+
+  react:
+    name: React to the comment
+    needs: [find, fix]
+    if: ${{ !cancelled() && inputs.repo && inputs.comment && needs.fix.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@v3
+        id: app
+        with:
+          client-id: ${{ vars.CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ inputs.repo }}
+      - name: Replace the eyes reaction
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BOT: ${{ steps.app.outputs.app-slug }}[bot]
+          REACTIONS: repos/${{ github.repository_owner }}/${{ inputs.repo }}/issues/comments/${{ inputs.comment }}/reactions
+          CONTENT: ${{ needs.fix.result == 'success' && '+1' || 'confused' }}
+        run: |
+          gh api "$REACTIONS" --method POST --raw-field content="$CONTENT" --silent
+          gh api --paginate "$REACTIONS" \
+            --jq '.[] | select(.user.login == env.BOT and .content != env.CONTENT) | .id' |
+            xargs --no-run-if-empty --replace gh api "$REACTIONS/{}" --method DELETE

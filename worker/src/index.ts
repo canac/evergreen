@@ -35,7 +35,7 @@ export default {
       const { dispatch } = client;
       await Promise.all(
         (action.repos ?? [null]).map(async (repo) => {
-          const url = await dispatch(repo);
+          const url = await dispatch(repo, action.comment?.id);
           console.log(`Delivery ${delivery}: dispatched ${repo ?? "all repos"}`, url ?? "");
         }),
       );

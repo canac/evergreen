@@ -82,13 +82,23 @@ export const createClient = async (env: Env) => {
   let actionsToken: Promise<string> | undefined;
 
   return {
-    /** Starts evergreen.yml for one repo, or for every repo when `repo` is null. Returns the run's URL. */
-    dispatch: async (repo: string | null) => {
+    /**
+     * Starts evergreen.yml for one repo, or for every repo when `repo` is null. The run reacts to `commentId` when it
+     * finishes. Returns the run's URL.
+     */
+    dispatch: async (repo: string | null, commentId?: number) => {
       const result = await github(
         `/repos/${env.OWNER}/${HOME}/actions/workflows/evergreen.yml/dispatches`,
         await (actionsToken ??= token(HOME, { actions: "write" })),
         "POST",
-        { ref: "main", inputs: repo === null ? {} : { repo }, return_run_details: true },
+        {
+          ref: "main",
+          inputs: {
+            ...(repo === null ? {} : { repo }),
+            ...(commentId === undefined ? {} : { comment: String(commentId) }),
+          },
+          return_run_details: true,
+        },
       );
       return z.object({ html_url: z.string() }).nullable().catch(null).parse(result)?.html_url;
     },
